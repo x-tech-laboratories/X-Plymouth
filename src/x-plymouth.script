@@ -249,12 +249,16 @@ fun display_password_callback (prompt, bullets)
     show_dialog (prompt);
     dialog.text.sprite.SetOpacity (0);
     padding = (dialog.entry.image.GetHeight () - dialog.bullet_image.GetHeight ()) / 2;
+    # Past what the field holds it stays full rather than running off its edge.
+    step = dialog.bullet_image.GetWidth () + 4;
+    fits = Math.Int ((dialog.entry.image.GetWidth () - 2 * padding + 4) / step);
+    if (bullets > fits) bullets = fits;
     for (index = 0; dialog.bullet[index] || index < bullets; index++)
       {
         if (!dialog.bullet[index])
           {
             dialog.bullet[index].sprite = Sprite (dialog.bullet_image);
-            dialog.bullet[index].sprite.SetPosition (dialog.entry.x + padding + index * (dialog.bullet_image.GetWidth () + 4),
+            dialog.bullet[index].sprite.SetPosition (dialog.entry.x + padding + index * step,
                                                      dialog.entry.y + padding, 11);
           }
         if (index < bullets)
@@ -269,6 +273,10 @@ fun display_question_callback (prompt, entry_text)
     global.status = "question";
     show_dialog (prompt);
     dialog.text.image = Image.Text (entry_text, @TEXT_HEADING@, 1, font);
+    # Text wider than the field keeps its end in view, where the typing is.
+    room = dialog.entry.image.GetWidth () - 24;
+    if (dialog.text.image.GetWidth () > room)
+      dialog.text.image = dialog.text.image.Crop (dialog.text.image.GetWidth () - room, 0, room, dialog.text.image.GetHeight ());
     dialog.text.sprite.SetImage (dialog.text.image);
     dialog.text.sprite.SetPosition (dialog.entry.x + 12, dialog.entry.y + (dialog.entry.image.GetHeight () - dialog.text.image.GetHeight ()) / 2, 11);
   }
