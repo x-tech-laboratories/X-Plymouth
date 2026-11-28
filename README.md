@@ -71,12 +71,15 @@ x-plymouth = {
   logoWidth = 614;           # logo width on screen in pixels, glow excluded
   glowColor = "#f59e0b";     # colour of the pulsing glow; defaults to the scheme's accent
   statusLines = 5;           # boot statuses listed under the progress bar; 0 hides them
+  brightness = 100;          # backlight percentage while the splash shows; null leaves it alone
 };
 ```
 
 Plymouth runs before any desktop session, so it cannot follow the system's colour scheme; the variant is fixed here.
 
 The status lines list what systemd reports to Plymouth, which is the name of each unit it starts (`NetworkManager.service`, not "Started Network Manager"), along with anything sent through `plymouth display-message`. The newest is on top and older ones fade out.
+
+The brightness setting raises the screen backlight for the splash, the disk password prompt included, and puts back the level systemd-backlight saved once the splash quits. Plymouth's script module cannot reach the backlight, so the NixOS module sets it with a udev rule and a service in both the initrd and the booted system.
 
 ## How the theme works
 

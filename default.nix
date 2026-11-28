@@ -1,6 +1,27 @@
 { config, lib, pkgs, ... }:
 let
     cfg = config.x-plymouth;
+
+    # Sets one backlight, named by its /sys/class/backlight entry, to a share of its maximum. It uses
+    # only shell builtins so it runs in the initrd as it is.
+    setBrightness = pkgs.writeShellScript "x-plymouth-brightness" ''
+        read -r max < "/sys/class/backlight/$1/max_brightness"
+        echo $(( max * $2 / 100 )) > "/sys/class/backlight/$1/brightness"
+    '';
+
+    # Each backlight starts its own instance as udev adds it, since the graphics driver can load late.
+    backlightRule = ''
+        ACTION=="add", SUBSYSTEM=="backlight", TAG+="systemd", ENV{SYSTEMD_WANTS}+="x-plymouth-brightness@%k.service"
+    '';
+
+    setUnit = {
+        unitConfig.DefaultDependencies = false;
+        serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${setBrightness} %i ${toString cfg.brightness}";
+        };
+    };
 in
 {
     options.x-plymouth = {
@@ -53,11 +74,47 @@ in
                 reports the name of each unit it starts; 0 hides the list.
             '';
         };
+
+        brightness = lib.mkOption {
+            type = lib.types.nullOr (lib.types.ints.between 1 100);
+            default = 100;
+            example = 60;
+            description = ''
+                Screen backlight, as a percentage of its maximum, while the boot splash shows,
+                from the initrd's password prompt until the splash quits. The brightness
+                systemd-backlight saved is put back once it does. Null leaves the backlight alone.
+            '';
+        };
     };
 
-    config.boot.plymouth = {
-        enable = true;
-        themePackages = [ (pkgs.callPackage ./x-plymouth.nix { inherit (cfg) variant logo logoRecolor logoWidth glowColor statusLines; }) ];
-        theme = "x-plymouth";
-    };
+    config = lib.mkMerge [
+        {
+            boot.plymouth = {
+                enable = true;
+                themePackages = [ (pkgs.callPackage ./x-plymouth.nix { inherit (cfg) variant logo logoRecolor logoWidth glowColor statusLines; }) ];
+                theme = "x-plymouth";
+            };
+        }
+
+        (lib.mkIf (cfg.brightness != null) {
+            boot.initrd.services.udev.rules = backlightRule;
+            boot.initrd.systemd.storePaths = [ setBrightness ];
+            boot.initrd.systemd.services."x-plymouth-brightness@" = setUnit;
+
+            # After switching root, systemd-backlight restores the saved brightness, so the splash is
+            # brightened again straight after and the saved level loaded once more when it quits.
+            # Stopping before systemd-backlight at shutdown means the level it saves is the user's.
+            services.udev.extraRules = backlightRule;
+            systemd.services."x-plymouth-brightness@" = lib.recursiveUpdate setUnit {
+                unitConfig = {
+                    ConditionPathExists = "/run/plymouth/pid";
+                    After = [ "systemd-backlight@backlight:%i.service" ];
+                    Before = [ "plymouth-quit.service" "shutdown.target" ];
+                    Conflicts = [ "plymouth-quit.service" "shutdown.target" ];
+                };
+                serviceConfig.ExecStop = "-${config.systemd.package}/lib/systemd/systemd-backlight load backlight:%i";
+                restartIfChanged = false;
+            };
+        })
+    ];
 }
