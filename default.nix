@@ -25,6 +25,16 @@ let
 in
 {
     options.x-plymouth = {
+        enable = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = ''
+                Whether to show the splash. On by default, so importing the module is enough; a
+                configuration shared between machines imports it everywhere and turns it off where
+                it should not show.
+            '';
+        };
+
         variant = lib.mkOption {
             type = lib.types.enum [ "light" "dark" "classic" ];
             default = "light";
@@ -87,7 +97,7 @@ in
         };
     };
 
-    config = lib.mkMerge [
+    config = lib.mkIf cfg.enable (lib.mkMerge [
         {
             boot.plymouth = {
                 enable = true;
@@ -116,5 +126,5 @@ in
                 restartIfChanged = false;
             };
         })
-    ];
+    ]);
 }

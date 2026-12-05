@@ -59,12 +59,13 @@ in
 
 ## Configuration
 
-No configuration is needed. The theme will automatically enable plymouth and set the theme to itself.
+No configuration is needed. The theme will automatically enable plymouth and set the theme to itself. Set `x-plymouth.enable = false;` to import the module without showing the splash.
 
 Every setting is optional:
 
 ```nix
 x-plymouth = {
+  enable = true;             # false imports the module without showing the splash
   variant = "dark";          # "light" (default), "dark" or "classic"
   logo = ./my-logo.svg;      # SVG or any image ImageMagick reads; defaults to the NixOS logo
   logoRecolor = true;        # paint the logo in the scheme's text colour; false keeps its own colours
